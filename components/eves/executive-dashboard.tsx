@@ -302,7 +302,7 @@ function DashboardContent({
             label="Avg session duration"
             value={charging.average_session_duration.value}
             metric={charging.average_session_duration}
-            previous={`Previous: ${charging.average_session_duration.previous_period_value ?? "—"}`}
+            previous={`Previous: ${charging.average_session_duration.previous_period_value ?? "-"}`}
             icon={Clock3}
           />
         </div>
@@ -334,14 +334,14 @@ function DashboardContent({
             label="Utilization"
             value={`${infrastructure.utilization_percent.value.toFixed(1)}%`}
             metric={infrastructure.utilization_percent}
-            previous={`Previous: ${infrastructure.utilization_percent.previous_period_value?.toFixed(1) ?? "—"}%`}
+            previous={`Previous: ${infrastructure.utilization_percent.previous_period_value?.toFixed(1) ?? "-"}%`}
             icon={Gauge}
           />
           <MetricCard
             label="Uptime"
             value={`${infrastructure.uptime_percent.value.toFixed(1)}%`}
             metric={infrastructure.uptime_percent}
-            previous={`Previous: ${infrastructure.uptime_percent.previous_period_value?.toFixed(1) ?? "—"}%`}
+            previous={`Previous: ${infrastructure.uptime_percent.previous_period_value?.toFixed(1) ?? "-"}%`}
             icon={Activity}
           />
         </div>

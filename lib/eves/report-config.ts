@@ -197,7 +197,7 @@ export const reportConfig: Record<ReportKind, ReportConfig> = {
   },
 };
 export function num(value: string | undefined) {
-  if (!value || value === "-" || value === "—") return 0;
+  if (!value || value === "-" || value === "-") return 0;
   return Number(value.replace(/[$,%]/g, "")) || 0;
 }
 export function duration(value: string) {
@@ -298,7 +298,7 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
           ? displayDuration(
               rows.reduce((a, r) => a + duration(r[29]), 0) / rows.length,
             )
-          : "—",
+          : "-",
         note: "Mean session duration",
       },
       {
@@ -325,7 +325,7 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
           ? displayDuration(
               rows.reduce((a, r) => a + duration(r[8]), 0) / rows.length,
             )
-          : "—",
+          : "-",
         note: "Mean session duration",
       },
       {
@@ -353,7 +353,7 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
       },
       {
         label: "Average uptime",
-        value: rows.length ? f(avg(15)) + "%" : "—",
+        value: rows.length ? f(avg(15)) + "%" : "-",
         note: "Unweighted site average",
       },
     ];
@@ -376,7 +376,7 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
       },
       {
         label: "Average uptime",
-        value: rows.length ? f(avg(16)) + "%" : "—",
+        value: rows.length ? f(avg(16)) + "%" : "-",
         note: "Unweighted connector average",
       },
     ];
@@ -394,14 +394,14 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
       },
       {
         label: "Average demand",
-        value: rows.length ? f(avg(9)) + " kW" : "—",
+        value: rows.length ? f(avg(9)) + " kW" : "-",
         note: "Mean interval demand",
       },
       {
         label: "Peak demand",
         value: rows.length
           ? f(Math.max(...rows.map((row) => num(row[8])))) + " kW"
-          : "—",
+          : "-",
         note: "Highest demand in this selection",
       },
     ];
@@ -409,7 +409,7 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
     return [
       {
         label: "Average uptime",
-        value: rows.length ? f(avg(5)) + "%" : "—",
+        value: rows.length ? f(avg(5)) + "%" : "-",
         note: "Unweighted connector average",
       },
       {
@@ -470,14 +470,14 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
               rows.reduce((a, r) => a + num(r[17]) * duration(r[18]), 0) /
                 (rows.reduce((a, r) => a + duration(r[18]), 0) || 1),
             ) + " kW"
-          : "—",
+          : "-",
         note: "Weighted by interval duration",
       },
       {
         label: "Peak power",
         value: rows.length
           ? f(Math.max(...rows.map((r) => num(r[16])))) + " kW"
-          : "—",
+          : "-",
         note: `${rows.length ? f((rows.filter((r) => num(r[17]) === 0).length / rows.length) * 100) : 0}% idle intervals`,
       },
     ];
@@ -508,7 +508,7 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
     return [
       {
         label: "Average uptime",
-        value: rows.length ? f(avg(13)) + "%" : "—",
+        value: rows.length ? f(avg(13)) + "%" : "-",
         note: "Unweighted connector average",
       },
       {

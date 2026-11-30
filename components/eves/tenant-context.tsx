@@ -13,6 +13,7 @@ export const reportHierarchy = [
     items: [
       { id: "project-tagging", label: "Project Tagging" },
       { id: "generate-reports", label: "Generate Reports" },
+      { id: "report-archive", label: "Report Archive" },
     ],
   },
   {

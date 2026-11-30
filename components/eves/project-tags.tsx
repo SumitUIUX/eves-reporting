@@ -222,25 +222,25 @@ export function ProjectTags() {
       <div className="metrics">
         <Metric
           label="Total project tags"
-          value={pending ? "—" : tags.length}
+          value={pending ? "-" : tags.length}
           note="Across your workspace"
           icon={Tags}
         />
         <Metric
           label="Funding agency tags"
-          value={pending ? "—" : funding}
+          value={pending ? "-" : funding}
           note="Projects linked to funding"
           icon={Landmark}
         />
         <Metric
           label="Zone tags"
-          value={pending ? "—" : tags.length - funding}
+          value={pending ? "-" : tags.length - funding}
           note="Geographic reporting groups"
           icon={MapPin}
         />
         <Metric
           label="Sites mapped"
-          value={pending ? "—" : sites}
+          value={pending ? "-" : sites}
           note="Unique sites across all tags"
           icon={Building2}
         />
@@ -400,7 +400,7 @@ export function ProjectTags() {
                       {t.agency ? (
                         <span className="agency">{t.agency}</span>
                       ) : (
-                        <span className="text-[#b1b5c0]">—</span>
+                        <span className="text-[#b1b5c0]">-</span>
                       )}
                     </TableCell>
                   )}

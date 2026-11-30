@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import {
+  Archive,
   Download,
   Check,
   Info,
@@ -8,6 +9,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Choice, DataEmpty } from "./shared";
 import { ReportMultiSelect } from "./report-multi-select";
 import { ReportDatePicker } from "./report-date-picker";
@@ -30,6 +32,13 @@ import datasets from "@/data/reference-reports.json";
 import { downloadExcel, createZip } from "@/lib/eves/xlsx";
 import { downloadCsv, csvText, downloadBlob } from "@/lib/eves/export";
 import { toast } from "sonner";
+import { useTenant } from "./tenant-context";
+import {
+  archiveOwnerId,
+  createArchiveRecord,
+  type ArchiveDelivery,
+  type NewArchiveRecord,
+} from "@/lib/eves/report-archive";
 const definitions: Record<
   string,
   { name: string; kind: ReportKind; excluded?: boolean }[]
@@ -68,11 +77,13 @@ export function Regulatory() {
     [from, setFrom] = useState("2026-09-01"),
     [to, setTo] = useState("2026-09-07"),
     [format, setFormat] = useState("xlsx"),
+    [saveToArchive, setSaveToArchive] = useState(true),
     [busy, setBusy] = useState(false),
     [emailOpen, setEmailOpen] = useState(false),
     [error, setError] = useState(""),
     [lastExport, setLastExport] = useState("");
   const { source } = useDataSource();
+  const { tenantView, active } = useTenant();
   const tagState = useTags();
   const loading = source === "workspace" && tagState.loading;
   const { reload } = tagState;
@@ -91,6 +102,8 @@ export function Regulatory() {
     [period, quarters, selectedMonths, from, to],
   );
   const delivery = evaluateReportDelivery(ranges, period);
+  const requiresEmail =
+    delivery.valid && (delivery.delivery === "email" || selected.length > 1);
   const periodOptions = period === "Quarter" ? quarterOptions : monthOptions;
   const selectedPeriods = period === "Quarter" ? quarters : selectedMonths;
   const periodLabel =
@@ -151,6 +164,68 @@ export function Regulatory() {
     .filter((r) => selected.includes(r.name))
     .map(buildReport);
   const rowCount = prepared.reduce((n, s) => n + s.data.rows.length, 0);
+  const ownerId = archiveOwnerId(tenantView, active.id);
+  const defaultRecipients = [
+    tenantView && active.email ? active.email : "admin@eves.example",
+  ];
+  const archiveFundingIds = eligibleTags
+    .filter((tag) => funding.includes(tag.id))
+    .map((tag) => tag.awardId || tag.id);
+
+  function archiveInput(
+    archiveDelivery: ArchiveDelivery,
+    recipients: string[],
+  ): NewArchiveRecord {
+    return {
+      ownerId,
+      agency,
+      reports: [...selected],
+      fundingIds: archiveFundingIds,
+      period: {
+        label: periodLabel,
+        from: ranges[0]?.from ?? "",
+        to: ranges.at(-1)?.to ?? "",
+      },
+      exportType: format as "csv" | "xlsx",
+      delivery: archiveDelivery,
+      recipients,
+    };
+  }
+
+  function handleEmailDelivery(selection: {
+    email: boolean;
+    saveToArchive: boolean;
+    subject: string;
+    recipients: string[];
+  }) {
+    const emailFailed =
+      selection.email &&
+      (selection.recipients.length > 3 || selected.length > 3);
+    if (selection.saveToArchive || emailFailed) {
+      createArchiveRecord(
+        archiveInput(
+          selection.email ? "Email" : "Archive only",
+          selection.email ? selection.recipients : [],
+        ),
+        emailFailed ? "Email Failed – Saved to Archive" : "In Progress",
+        emailFailed ? "Attachment exceeds email size limit" : "",
+      );
+    }
+    if (emailFailed) {
+      toast.warning("Email failed. The report was saved to the Archive.");
+      setLastExport("Email failed · Saved to Report Archive");
+    } else if (selection.email && selection.saveToArchive) {
+      toast.success("Email queued and report saved to the Archive");
+      setLastExport("Email queued · Saving to Report Archive");
+    } else if (selection.email) {
+      toast.success("Report email queued");
+      setLastExport("Email delivery queued");
+    } else {
+      toast.success("Report saved to the Archive");
+      setLastExport("Saving to Report Archive");
+    }
+  }
+
   async function generate() {
     setError("");
     if (!selected.length) {
@@ -162,7 +237,7 @@ export function Regulatory() {
       return;
     }
     if (!rowCount) return;
-    if (delivery.delivery === "email") {
+    if (requiresEmail) {
       setEmailOpen(true);
       return;
     }
@@ -225,8 +300,11 @@ export function Regulatory() {
           `eves-${agency.toLowerCase()}-reference.zip`,
         );
       }
+      if (saveToArchive) {
+        createArchiveRecord(archiveInput("Download", []));
+      }
       setLastExport(
-        `${prepared.length} ${prepared.length === 1 ? "report" : "reports"} · ${rowCount} records exported`,
+        `${prepared.length} ${prepared.length === 1 ? "report" : "reports"} · ${rowCount} records exported${saveToArchive ? " · Saving to Report Archive" : ""}`,
       );
       toast.success("Reference report downloaded");
     } catch {
@@ -381,7 +459,7 @@ export function Regulatory() {
           data-invalid={!delivery.valid}
           role={delivery.valid ? "status" : "alert"}
         >
-          {delivery.valid && delivery.delivery === "email" ? (
+          {requiresEmail ? (
             <Mail size={15} aria-hidden="true" />
           ) : (
             <Info size={15} aria-hidden="true" />
@@ -394,9 +472,9 @@ export function Regulatory() {
                   {delivery.days} {delivery.days === 1 ? "day" : "days"}
                 </strong>
                 .{" "}
-                {delivery.delivery === "download"
+                {!requiresEmail
                   ? "Instant download is enabled."
-                  : "Email delivery to your registered email is required."}
+                  : "Choose email delivery, Archive storage, or both."}
               </>
             ) : (
               delivery.error
@@ -408,6 +486,16 @@ export function Regulatory() {
           <p className={`form-error ${styles.exportError}`} role="alert">
             {error}
           </p>
+        )}
+        {delivery.valid && !requiresEmail && selected.length === 1 && (
+          <label className={styles.archiveChoice}>
+            <Checkbox
+              checked={saveToArchive}
+              onCheckedChange={(checked) => setSaveToArchive(checked === true)}
+            />
+            <Archive size={16} aria-hidden="true" />
+            Save to Archive
+          </label>
         )}
         <div className={styles.footer}>
           <p>
@@ -423,7 +511,7 @@ export function Regulatory() {
           >
             {busy ? (
               <LoaderCircle className="animate-spin" size={15} />
-            ) : delivery.valid && delivery.delivery === "email" ? (
+            ) : requiresEmail ? (
               <Mail size={15} />
             ) : (
               <Download size={15} />
@@ -445,7 +533,9 @@ export function Regulatory() {
           agency={agency}
           format={format}
           periodLabel={`${periodLabel} · ${delivery.days} days`}
-          defaultName={`${agency}-${period === "Quarter" && quarters.length === 1 ? quarters[0] : period === "Months" && selectedMonths.length === 1 ? selectedMonths[0] : "Custom-Report"}-Regulatory-Report`}
+          defaultSubject={`${agency}-${period === "Quarter" && quarters.length === 1 ? quarters[0] : period === "Months" && selectedMonths.length === 1 ? selectedMonths[0] : "Custom-Report"}-Regulatory-Report`}
+          defaultRecipients={defaultRecipients}
+          onSubmit={handleEmailDelivery}
         />
       )}
     </>

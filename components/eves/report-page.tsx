@@ -78,7 +78,7 @@ const referenceDatasets = Object.fromEntries(
             ? value
               ? "Yes"
               : "No"
-            : String(value ?? "—"),
+            : String(value ?? "-"),
         ),
       ),
     },
@@ -111,7 +111,7 @@ const chargingPerformanceData: ReportDataset = {
     chargingPerformanceFields.map(([field]) => {
       const value = record[field as keyof typeof record];
       if (field === "is_errored") return value ? "Yes" : "No";
-      return value === null ? "—" : String(value);
+      return value === null ? "-" : String(value);
     }),
   ),
 };
@@ -554,7 +554,7 @@ function ReportView({
               data.headers.map((h, i) => (
                 <div key={i}>
                   <dt>{h}</dt>
-                  <dd>{detail[i] || "—"}</dd>
+                  <dd>{detail[i] || "-"}</dd>
                 </div>
               ))}
           </dl>

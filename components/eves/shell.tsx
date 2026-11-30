@@ -19,6 +19,7 @@ import {
   Database,
   FlaskConical,
   LayoutDashboard,
+  Archive,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -74,6 +75,13 @@ export const navigation = [
     icon: FileText,
     group: "Regulatory Reports",
     reportId: "generate-reports",
+  },
+  {
+    href: "/reports/archive",
+    label: "Report Archive",
+    icon: Archive,
+    group: "Regulatory Reports",
+    reportId: "report-archive",
   },
   {
     href: "/reports/charging-sessions",

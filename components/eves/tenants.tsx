@@ -312,6 +312,7 @@ export function Tenants() {
                             ["executive-overview", "/dashboard"],
                             ["project-tagging", "/reports/project-tags"],
                             ["generate-reports", "/reports/regulatory"],
+                            ["report-archive", "/reports/archive"],
                             ["charging-sessions", "/reports/charging-sessions"],
                             ["interval-load-profile", "/reports/interval-load-profile"],
                             ["infrastructure-throughput", "/reports/throughput"],

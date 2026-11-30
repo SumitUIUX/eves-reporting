@@ -152,6 +152,19 @@
 .exportError {
   margin-top: 16px;
 }
+.archiveChoice {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: 9px;
+  margin-top: 16px;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.archiveChoice > svg {
+  color: var(--primary);
+}
 .reference h2 {
   margin-bottom: 14px;
   font-size: 0.9375rem;
@@ -321,6 +334,57 @@
   font-weight: 500;
   color: var(--foreground);
 }
+.deliveryChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.deliveryChoices label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.deliveryChoices label:has([data-state="checked"]) {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
+.deliveryChoices label > svg {
+  color: var(--primary);
+}
+.emailValidation {
+  color: var(--destructive);
+  font-size: 0.8125rem;
+}
+.deliveryPreview {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.deliveryPreview > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+}
+.deliveryPreview > div + div {
+  border-top: 1px solid var(--border);
+}
+.deliveryPreview dt {
+  color: var(--muted-foreground);
+}
+.deliveryPreview dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
 .emailUnavailable {
   display: flex;
   gap: 8px;
@@ -356,6 +420,9 @@
   .fields {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+  }
+  .deliveryChoices {
+    grid-template-columns: 1fr;
   }
   .footer {
     align-items: stretch;

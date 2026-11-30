@@ -76,7 +76,7 @@ export function ReportFilterControl({
           const options = [
             ...new Set(data.rows.map((row) => row[filter.column])),
           ]
-            .filter((value) => value && value !== "-" && value !== "—")
+            .filter((value) => value && value !== "-" && value !== "-")
             .sort();
           const modal =
             filter.label === "Site" ||
