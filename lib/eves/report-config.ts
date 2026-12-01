@@ -39,16 +39,13 @@ export const reportConfig: Record<ReportKind, ReportConfig> = {
     description:
       "Understand energy demand and power delivery, interval by interval.",
     short: "Intervals",
-    defaultColumns: [0, 4, 5, 6, 8, 11, 12, 14, 15, 16, 17, 18],
+    defaultColumns: [0, 4, 5, 6, 8, 10, 11, 12, 13, 14, 15, 16],
     filters: [
       { label: "Site", column: 0 },
       { label: "Charger", column: 4 },
-      { label: "Project tag", column: 19 },
     ],
     dateColumn: 11,
-    dateStyle: "month",
-    numeric: [7, 9, 15, 16, 17],
-    chart: "power",
+    numeric: [7, 9, 13, 14, 15],
   },
   throughput: {
     title: "Infrastructure & throughput",
@@ -72,28 +69,31 @@ export const reportConfig: Record<ReportKind, ReportConfig> = {
     description:
       "Monitor availability, identify downtime, and keep your network dependable.",
     short: "Uptime",
-    defaultColumns: [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 16],
-    filters: [
-      { label: "Site", column: 0 },
-      { label: "Charger", column: 3 },
-      { label: "Project tag", column: 16 },
+    defaultColumns: [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+      19, 20,
     ],
-    numeric: [9, 10, 12, 15],
-    chart: "uptime",
+    filters: [
+      { label: "Site", column: 1 },
+      { label: "Charger", column: 5 },
+    ],
+    dateColumn: 0,
+    numeric: [6, 8, 12, 13, 15, 16, 18, 20],
   },
   events: {
     title: "Uptime & reliability",
     description:
       "Monitor availability, identify downtime, and keep your network dependable.",
     short: "Downtime events",
-    defaultColumns: [0, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    defaultColumns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
     filters: [
-      { label: "Site", column: 1 },
+      { label: "Site", column: 0 },
       { label: "Charger", column: 4 },
-      { label: "Status", column: 14 },
+      { label: "Type", column: 6 },
+      { label: "Downtime reason", column: 7 },
+      { label: "Status", column: 12 },
     ],
-    dateColumn: 11,
-    dateStyle: "month",
+    dateColumn: 8,
     numeric: [],
   },
   chargingPerformance: {
@@ -451,7 +451,21 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
         note: `Across ${f(unique(0))} sites`,
       },
     ];
-  if (kind === "intervals")
+  if (kind === "intervals") {
+    const metered = rows.filter(
+      (row) => row[13] !== "–" && row[14] !== "–" && row[15] !== "–",
+    );
+    const energy = metered.reduce((total, row) => total + num(row[13]), 0);
+    const averagePower = metered.length
+      ? energy / (metered.length * 0.25)
+      : 0;
+    const peakPower = metered.length
+      ? Math.max(...metered.map((row) => num(row[14])))
+      : 0;
+    const idlePercent = metered.length
+      ? (metered.filter((row) => num(row[13]) === 0).length / metered.length) *
+        100
+      : 0;
     return [
       {
         label: "Total intervals",
@@ -460,27 +474,21 @@ export function metricsFor(kind: ReportKind, rows: string[][]) {
       },
       {
         label: "Energy delivered",
-        value: f(sum(15)) + " kWh",
+        value: f(energy) + " kWh",
         note: "Sum of interval energy",
       },
       {
         label: "Average power",
-        value: rows.length
-          ? f(
-              rows.reduce((a, r) => a + num(r[17]) * duration(r[18]), 0) /
-                (rows.reduce((a, r) => a + duration(r[18]), 0) || 1),
-            ) + " kW"
-          : "-",
-        note: "Weighted by interval duration",
+        value: metered.length ? f(averagePower) + " kW" : "-",
+        note: "Energy divided by metered interval hours",
       },
       {
         label: "Peak power",
-        value: rows.length
-          ? f(Math.max(...rows.map((r) => num(r[16])))) + " kW"
-          : "-",
-        note: `${rows.length ? f((rows.filter((r) => num(r[17]) === 0).length / rows.length) * 100) : 0}% idle intervals`,
+        value: metered.length ? f(peakPower) + " kW" : "-",
+        note: `${f(idlePercent)}% idle intervals`,
       },
     ];
+  }
   if (kind === "throughput")
     return [
       {

@@ -105,7 +105,7 @@ export const navigation = [
     reportId: "infrastructure-throughput",
   },
   {
-    href: "/",
+    href: "/reports/uptime-reliability",
     label: "Uptime & Reliability",
     icon: Activity,
     group: "Master Reports",
@@ -164,7 +164,13 @@ export const navigation = [
 
 function tenantReportHome(active: Tenant) {
   if (!active.components["Reports/Analytics"]) return null;
-  return navigation.find((item) => active.reports[item.reportId])?.href ?? null;
+  return (
+    navigation.find(
+      (item) =>
+        item.reportId !== "generate-reports" &&
+        active.reports[item.reportId],
+    )?.href ?? null
+  );
 }
 
 function Navigation({ category }: { category: ReportCategory }) {
@@ -178,7 +184,9 @@ function Navigation({ category }: { category: ReportCategory }) {
       active.components["Reports/Analytics"] &&
       navigation.some(
         (page) =>
-          page.group === item.label && active.reports[page.reportId],
+          page.group === item.label &&
+          page.reportId !== "generate-reports" &&
+          active.reports[page.reportId],
       )
     );
   });
@@ -249,6 +257,7 @@ function Navigation({ category }: { category: ReportCategory }) {
                               ? (navigation.find(
                                   (page) =>
                                     page.group === item.label &&
+                                    page.reportId !== "generate-reports" &&
                                     active.reports[page.reportId],
                                 )?.href ?? item.href)
                               : item.href
@@ -328,7 +337,9 @@ function ShellContent({ children }: { children: React.ReactNode }) {
       (!!active.components["Reports/Analytics"] &&
         active.reports[current.reportId]));
   const allowed = tenantView
-    ? path !== "/tenants" && reportAllowed
+    ? path !== "/tenants" &&
+      current?.reportId !== "generate-reports" &&
+      reportAllowed
     : !tenantReport;
   useEffect(() => {
     if (allowed) return;
@@ -347,7 +358,9 @@ function ShellContent({ children }: { children: React.ReactNode }) {
         : navigation.filter(
             (item) =>
               item.group === category &&
-              (!tenantView || active.reports[item.reportId]),
+              (!tenantView ||
+                (item.reportId !== "generate-reports" &&
+                  active.reports[item.reportId])),
           );
 
   useEffect(() => {

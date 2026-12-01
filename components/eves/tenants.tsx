@@ -316,7 +316,7 @@ export function Tenants() {
                             ["charging-sessions", "/reports/charging-sessions"],
                             ["interval-load-profile", "/reports/interval-load-profile"],
                             ["infrastructure-throughput", "/reports/throughput"],
-                            ["uptime-reliability", "/"],
+                            ["uptime-reliability", "/reports/uptime-reliability"],
                             ["charging-performance", "/reports/charging-performance"],
                             ["site-performance", "/reports/site-performance"],
                             ["charger-connector-performance", "/reports/charger-performance"],

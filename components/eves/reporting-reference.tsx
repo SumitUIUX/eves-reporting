@@ -3,30 +3,26 @@ import styles from "./regulatory.module.css";
 // Preserve the supplied reference table separately from export sheet names.
 const groups = [
   {
+    agency: "CEC",
+    frequency: "Quarterly",
+    format: ".csv",
+    reports: [
+      { name: "Utilization Inventory" },
+      { name: "Utilization Session" },
+      { name: "Utilization Interval" },
+      { name: "Reliability Downtime" },
+      { name: "Reliability Uptime" },
+    ],
+  },
+  {
     agency: "CIC",
     frequency: "Quarterly",
     format: "TBC",
     reports: [
-      { name: "Charging Infra Deployment Report" },
-      { name: "Charging Sessions Report" },
-      { name: "Interval Load Profile" },
-      { name: "Uptime & Reliability" },
-    ],
-  },
-  {
-    agency: "CEC",
-    frequency: "Semiannual",
-    format: ".csv",
-    reports: [
-      { name: "Charger Usage and Throughput Report" },
-      { name: "Uptime Reporting" },
-      { name: "Excluded Downtime Reporting" },
-      { name: "Contact Information and Inventory" },
-      { name: "Utilization Session", frequency: "Quarterly" },
-      { name: "Utilization Interval", frequency: "Quarterly" },
-      { name: "Reliability Downtime", frequency: "Quarterly" },
-      { name: "Reliability Uptime", frequency: "Quarterly" },
-      { name: "Utilization Inventory", frequency: "Quarterly" },
+      { name: "Utilization Inventory" },
+      { name: "Utilization Session" },
+      { name: "Utilization Interval" },
+      { name: "Reliability Downtime" },
     ],
   },
   {
@@ -84,7 +80,7 @@ export function ReportingReference() {
                     </th>
                   )}
                   <td>{report.name}</td>
-                  <td>{"frequency" in report ? report.frequency : group.frequency}</td>
+                  <td>{group.frequency}</td>
                   <td>{group.format}</td>
                   <td>
                     {group.agency === "CEC" ? (

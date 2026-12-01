@@ -1,15 +1,36 @@
 [
-  { "name": "Downtown Transit Hub", "chargers": ["1", "2", "3", "4"] },
+  {
+    "name": "Downtown Transit Hub",
+    "tenantId": "sample-tenant-1",
+    "chargers": ["1", "2", "3", "4"]
+  },
   {
     "name": "Airport Fast Charge Plaza",
+    "tenantId": "sample-tenant-3",
     "chargers": ["1", "2", "3", "4", "5"]
   },
-  { "name": "Central Mall Parking", "area": "East", "chargers": ["1", "2", "3"] },
-  { "name": "Harbor Ride & Charge", "area": "South", "chargers": ["1", "2"] },
+  {
+    "name": "Central Mall Parking",
+    "tenantId": "sample-tenant-2",
+    "area": "East",
+    "chargers": ["1", "2", "3"]
+  },
+  {
+    "name": "Harbor Ride & Charge",
+    "tenantId": "sample-tenant-4",
+    "area": "South",
+    "chargers": ["1", "2"]
+  },
   {
     "name": "University Garage C",
+    "tenantId": "sample-tenant-5",
     "area": "Central",
     "chargers": ["1", "2", "3"]
   },
-  { "name": "City Library Annex", "area": "North", "chargers": ["1", "2"] }
+  {
+    "name": "City Library Annex",
+    "tenantId": "sample-tenant-6",
+    "area": "North",
+    "chargers": ["1", "2"]
+  }
 ]

@@ -1,5 +1,5 @@
-import { ReportPage } from "@/components/eves/report-page";
+import { ChargingSessionsReport } from "@/components/eves/charging-sessions-report";
 export const metadata = { title: "Charging sessions" };
 export default function Page() {
-  return <ReportPage kind="sessions" />;
+  return <ChargingSessionsReport />;
 }

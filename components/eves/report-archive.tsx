@@ -49,6 +49,7 @@ import {
   archiveOwnerId,
   listArchiveRecords,
   type ArchiveRecord,
+  type ArchiveSource,
   type ArchiveStatus,
 } from "@/lib/eves/report-archive";
 import { csvText, downloadBlob, downloadCsv } from "@/lib/eves/export";
@@ -74,7 +75,12 @@ function archiveDataset(record: ArchiveRecord, report: string): ReportDataset {
       ["Reporting period", record.period.label],
       ["From", record.period.from],
       ["To", record.period.to],
-      ["Funding IDs", record.fundingIds.join(", ") || "All"],
+      [
+        "Award IDs",
+        record.source === "Master Report"
+          ? "—"
+          : record.fundingIds.join(", ") || "All",
+      ],
       ["Delivery", record.delivery],
     ],
   };
@@ -85,6 +91,21 @@ function filePart(value: string) {
     .trim()
     .replace(/[^a-zA-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+function reportingDays(record: ArchiveRecord) {
+  const from = Date.parse(`${record.period.from}T00:00:00Z`);
+  const to = Date.parse(`${record.period.to}T00:00:00Z`);
+  return Number.isFinite(from) && Number.isFinite(to)
+    ? Math.max(1, Math.round((to - from) / 86_400_000) + 1)
+    : 0;
+}
+
+function attachmentName(record: ArchiveRecord) {
+  if (record.reports.length === 1) {
+    return `${filePart(record.agency)}-${filePart(record.period.label)}-${filePart(record.reports[0])}.${record.exportType}`;
+  }
+  return `${filePart(record.agency)}-${filePart(record.period.label)}-Reports.zip`;
 }
 
 function downloadRecord(record: ArchiveRecord) {
@@ -151,12 +172,15 @@ function StatusBadge({ record }: { record: ArchiveRecord }) {
 
 function ArchiveView({
   ownerId,
-  defaultEmail,
+  masterOnly,
 }: {
   ownerId: string;
-  defaultEmail: string;
+  masterOnly: boolean;
 }) {
   const [records, setRecords] = useState<ArchiveRecord[]>([]);
+  const [source, setSource] = useState<"All sources" | ArchiveSource>(
+    "All sources",
+  );
   const [agency, setAgency] = useState("All agencies");
   const [status, setStatus] = useState<(typeof statusOptions)[number]>(
     "All statuses",
@@ -180,25 +204,33 @@ function ArchiveView({
     };
   }, [ownerId]);
 
+  const scopedRecords = useMemo(
+    () =>
+      masterOnly
+        ? records.filter((record) => record.source === "Master Report")
+        : records,
+    [masterOnly, records],
+  );
   const agencies = useMemo(
     () => [
       "All agencies",
-      ...[...new Set(records.map((record) => record.agency))].sort(),
+      ...[...new Set(scopedRecords.map((record) => record.agency))].sort(),
     ],
-    [records],
+    [scopedRecords],
   );
   const filtered = useMemo(
     () =>
-      records.filter((record) => {
+      scopedRecords.filter((record) => {
         const generatedDate = record.generatedOn.slice(0, 10);
         return (
+          (source === "All sources" || record.source === source) &&
           (agency === "All agencies" || record.agency === agency) &&
           (status === "All statuses" || record.status === status) &&
           (!from || generatedDate >= from) &&
           (!to || generatedDate <= to)
         );
       }),
-    [records, agency, status, from, to],
+    [scopedRecords, source, agency, status, from, to],
   );
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
@@ -216,7 +248,22 @@ function ArchiveView({
     <>
       <Card className="h-[calc(100dvh-12rem)] min-h-[32rem] gap-0 overflow-hidden py-0 shadow-none">
         <CardContent className="flex h-full min-h-0 flex-col p-0">
-          <div className="grid shrink-0 gap-4 border-b p-5 sm:grid-cols-2 lg:grid-cols-4 sm:p-6">
+          <div className="grid shrink-0 gap-4 border-b p-5 sm:grid-cols-2 lg:grid-cols-5 sm:p-6">
+            <div className="grid gap-2">
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Source
+              </label>
+              <Choice
+                label="Source"
+                value={source}
+                options={["All sources", "Regulatory", "Master Report"]}
+                onChange={(value) =>
+                  resetPage(() =>
+                    setSource(value as "All sources" | ArchiveSource),
+                  )
+                }
+              />
+            </div>
             <div className="grid gap-2">
               <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Agency
@@ -286,9 +333,10 @@ function ArchiveView({
                     <TableRow>
                       <TableHead>Sr.</TableHead>
                       <TableHead>Generated On</TableHead>
+                      <TableHead>Source</TableHead>
                       <TableHead>Agency</TableHead>
                       <TableHead>Reports</TableHead>
-                      <TableHead>Funding IDs</TableHead>
+                      <TableHead>Award IDs</TableHead>
                       <TableHead>Reporting Period</TableHead>
                       <TableHead>Delivery</TableHead>
                       <TableHead>Status</TableHead>
@@ -312,16 +360,27 @@ function ArchiveView({
                             timeStyle: "short",
                           }).format(new Date(record.generatedOn))}
                         </TableCell>
+                        <TableCell>{record.source}</TableCell>
                         <TableCell>{record.agency}</TableCell>
                         <TableCell className="max-w-60 whitespace-normal">
                           {record.reports.join(", ")}
                         </TableCell>
                         <TableCell className="max-w-48 whitespace-normal">
-                          {record.fundingIds.join(", ") || "-"}
+                          {record.source === "Master Report"
+                            ? "—"
+                            : record.fundingIds.join(", ") || "—"}
                         </TableCell>
                         <TableCell>
-                          <p>{record.period.label}</p>
-                          <p className="text-xs text-muted-foreground">
+                          {record.source !== "Master Report" && (
+                            <p>{record.period.label}</p>
+                          )}
+                          <p
+                            className={
+                              record.source === "Master Report"
+                                ? "tabular-nums"
+                                : "text-xs text-muted-foreground"
+                            }
+                          >
                             {record.period.from} – {record.period.to}
                           </p>
                         </TableCell>
@@ -424,16 +483,25 @@ function ArchiveView({
       {emailRecord && (
         <ReportEmailDialog
           onClose={() => setEmailRecord(null)}
-          onSubmit={() => toast.success("Archived report email queued")}
+          onSubmit={({ recipients }) =>
+            toast.success(
+              `Archived report emailed to ${recipients.length} ${
+                recipients.length === 1 ? "recipient" : "recipients"
+              }`,
+            )
+          }
           agency={emailRecord.agency}
           format={emailRecord.exportType}
           periodLabel={emailRecord.period.label}
-          defaultSubject={`${emailRecord.agency} ${emailRecord.period.label} archived report`}
-          defaultRecipients={
-            emailRecord.recipients.length
-              ? emailRecord.recipients
-              : [defaultEmail]
+          days={reportingDays(emailRecord)}
+          reports={emailRecord.reports}
+          attachmentName={attachmentName(emailRecord)}
+          defaultSubject={
+            emailRecord.source === "Master Report"
+              ? `${filePart(emailRecord.reports[0])}-${filePart(emailRecord.period.label)}-Master-Report`
+              : `${filePart(emailRecord.agency)}-${filePart(emailRecord.period.label)}-Regulatory-Report`
           }
+          archiveMode
           allowArchive={false}
         />
       )}
@@ -444,13 +512,11 @@ function ArchiveView({
 export function ReportArchive() {
   const { tenantView, active } = useTenant();
   const ownerId = archiveOwnerId(tenantView, active.id);
-  const defaultEmail =
-    tenantView && active.email ? active.email : "admin@eves.example";
   return (
     <ArchiveView
       key={ownerId}
       ownerId={ownerId}
-      defaultEmail={defaultEmail}
+      masterOnly={tenantView}
     />
   );
 }

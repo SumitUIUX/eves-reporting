@@ -44,24 +44,20 @@ const definitions: Record<
   { name: string; kind: ReportKind; excluded?: boolean }[]
 > = {
   CIC: [
-    { name: "Charging Infrastructure Deployment", kind: "throughput" },
-    { name: "Charging Sessions", kind: "sessions" },
-    { name: "Interval Load Profile", kind: "intervals" },
-    { name: "Uptime & Reliability", kind: "uptime" },
+    { name: "Utilization Inventory", kind: "throughput" },
+    { name: "Utilization Session", kind: "sessions" },
+    { name: "Utilization Interval", kind: "intervals" },
+    { name: "Reliability Downtime", kind: "events" },
   ],
   CEC: [
-    { name: "Charger Usage & Throughput", kind: "throughput" },
-    { name: "Uptime Reporting", kind: "uptime" },
-    { name: "Excluded Downtime", kind: "events", excluded: true },
-    { name: "Contact Information & Inventory", kind: "throughput" },
+    { name: "Utilization Inventory", kind: "throughput" },
     { name: "Utilization Session", kind: "sessions" },
     { name: "Utilization Interval", kind: "intervals" },
     { name: "Reliability Downtime", kind: "events" },
     { name: "Reliability Uptime", kind: "uptime" },
-    { name: "Utilization Inventory", kind: "throughput" },
   ],
   "Cal-EvIP": [
-    { name: "Sites / Stations", kind: "throughput" },
+    { name: "Sites/Stations", kind: "throughput" },
     { name: "Charging Sessions", kind: "sessions" },
     { name: "Charger Interval Report", kind: "intervals" },
     { name: "Downtime Events", kind: "events" },
@@ -69,14 +65,14 @@ const definitions: Record<
 };
 export function Regulatory() {
   const [agency, setAgency] = useState("CIC"),
-    [selected, setSelected] = useState<string[]>(["Charging Sessions"]),
+    [selected, setSelected] = useState<string[]>(["Utilization Session"]),
     [funding, setFunding] = useState<string[]>([]),
     [period, setPeriod] = useState<ReportingPeriod>("Quarter"),
     [quarters, setQuarters] = useState<string[]>(["2026-Q3"]),
     [selectedMonths, setMonths] = useState<string[]>(["2026-09"]),
     [from, setFrom] = useState("2026-09-01"),
     [to, setTo] = useState("2026-09-07"),
-    [format, setFormat] = useState("xlsx"),
+    [format, setFormat] = useState("csv"),
     [saveToArchive, setSaveToArchive] = useState(true),
     [busy, setBusy] = useState(false),
     [emailOpen, setEmailOpen] = useState(false),
@@ -178,6 +174,7 @@ export function Regulatory() {
   ): NewArchiveRecord {
     return {
       ownerId,
+      source: "Regulatory",
       agency,
       reports: [...selected],
       fundingIds: archiveFundingIds,
@@ -349,18 +346,18 @@ export function Regulatory() {
             />
           </div>
           <div className={styles.field}>
-            <label htmlFor="report-funding">Funding ID (optional)</label>
+            <label htmlFor="report-funding">Award ID (optional)</label>
             <ReportMultiSelect
               id="report-funding"
-              label="Funding IDs"
+              label="Award IDs"
               options={eligibleTags.map((tag) => ({
                 value: tag.id,
                 label: tag.awardId || tag.name,
               }))}
               selected={funding}
               onChange={(value) => changed(() => setFunding(value))}
-              placeholder="All funding IDs"
-              searchPlaceholder="Search funding IDs…"
+              placeholder="All Award IDs"
+              searchPlaceholder="Search Award IDs…"
               disabled={loading || !!tagError}
             />
             {tagError && (

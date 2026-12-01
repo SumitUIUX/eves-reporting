@@ -1,5 +1,5 @@
-import { ReportPage } from "@/components/eves/report-page";
+import { IntervalLoadProfileReport } from "@/components/eves/interval-load-profile-report";
 export const metadata = { title: "Interval load profile" };
 export default function Page() {
-  return <ReportPage kind="intervals" />;
+  return <IntervalLoadProfileReport />;
 }

@@ -8,11 +8,13 @@ export type ArchiveStatus =
   | "Failed";
 
 export type ArchiveDelivery = "Download" | "Email" | "Archive only";
+export type ArchiveSource = "Regulatory" | "Master Report";
 
 export interface ArchiveRecord {
   id: string;
   ownerId: string;
   generatedOn: string;
+  source: ArchiveSource;
   agency: string;
   reports: string[];
   fundingIds: string[];
@@ -38,7 +40,14 @@ function readAll(): ArchiveRecord[] {
     const parsed: unknown = JSON.parse(
       localStorage.getItem(ARCHIVE_STORAGE_KEY) ?? "[]",
     );
-    return Array.isArray(parsed) ? (parsed as ArchiveRecord[]) : [];
+    return Array.isArray(parsed)
+      ? (parsed as ArchiveRecord[]).map((record) => ({
+          ...record,
+          source:
+            record.source ??
+            (record.agency === "—" ? "Master Report" : "Regulatory"),
+        }))
+      : [];
   } catch {
     return [];
   }
@@ -64,6 +73,7 @@ function isoDaysAgo(days: number, hour = 10) {
 function seededRecords(ownerId: string): ArchiveRecord[] {
   const base = {
     ownerId,
+    source: "Regulatory" as const,
     fundingIds: ["CEC-FND-110"],
     exportType: "csv" as const,
     recipients: ["reports@eves.example"],
@@ -89,7 +99,7 @@ function seededRecords(ownerId: string): ArchiveRecord[] {
       id: `${ownerId}-sample-progress`,
       generatedOn: isoDaysAgo(0, 9),
       agency: "CIC",
-      reports: ["Charging Sessions Report", "Interval Load Profile"],
+      reports: ["Utilization Session", "Utilization Interval"],
       fundingIds: ["CIC-FND-204"],
       period: {
         label: "September 2026",
@@ -143,7 +153,7 @@ function seededRecords(ownerId: string): ArchiveRecord[] {
       id: `${ownerId}-sample-completed-2`,
       generatedOn: isoDaysAgo(12, 13),
       agency: "CIC",
-      reports: ["Uptime & Reliability"],
+      reports: ["Utilization Inventory"],
       fundingIds: ["CIC-FND-204"],
       period: {
         label: "July 2026",
@@ -152,6 +162,43 @@ function seededRecords(ownerId: string): ArchiveRecord[] {
       },
       delivery: "Email",
       status: "Completed",
+    },
+    {
+      ...base,
+      id: `${ownerId}-sample-master-completed`,
+      generatedOn: isoDaysAgo(2, 12),
+      source: "Master Report",
+      agency: "—",
+      reports: ["Charging Sessions"],
+      fundingIds: [],
+      period: {
+        label: "2026-11-01 – 2026-11-30",
+        from: "2026-11-01",
+        to: "2026-11-30",
+      },
+      exportType: "xlsx",
+      delivery: "Download",
+      recipients: [],
+      status: "Completed",
+    },
+    {
+      ...base,
+      id: `${ownerId}-sample-master-email-failed`,
+      generatedOn: isoDaysAgo(4, 15),
+      source: "Master Report",
+      agency: "—",
+      reports: ["Interval Load Profile"],
+      fundingIds: [],
+      period: {
+        label: "2026-10-01 – 2026-11-15",
+        from: "2026-10-01",
+        to: "2026-11-15",
+      },
+      exportType: "xlsx",
+      delivery: "Email",
+      recipients: ["operations@example.com"],
+      status: "Email Failed – Saved to Archive",
+      failureReason: "Attachment exceeds email size limit",
     },
   ];
 }
@@ -162,8 +209,12 @@ export function archiveOwnerId(tenantView: boolean, tenantId: string) {
 
 export function listArchiveRecords(ownerId: string) {
   let records = readAll();
-  if (!records.some((record) => record.ownerId === ownerId)) {
-    records = [...records, ...seededRecords(ownerId)];
+  const ids = new Set(records.map((record) => record.id));
+  const missingSeeds = seededRecords(ownerId).filter(
+    (record) => !ids.has(record.id),
+  );
+  if (missingSeeds.length) {
+    records = [...records, ...missingSeeds];
     writeAll(records);
   }
   return records

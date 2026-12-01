@@ -29,6 +29,11 @@ export function ReportEmailDialog({
   periodLabel,
   defaultSubject,
   defaultRecipients = [],
+  reports = [],
+  days,
+  attachmentName,
+  summaryTitle,
+  archiveMode = false,
   allowArchive = true,
 }: {
   onClose: () => void;
@@ -38,6 +43,11 @@ export function ReportEmailDialog({
   periodLabel: string;
   defaultSubject: string;
   defaultRecipients?: string[];
+  reports?: string[];
+  days?: number;
+  attachmentName?: string;
+  summaryTitle?: string;
+  archiveMode?: boolean;
   allowArchive?: boolean;
 }) {
   const [email, setEmail] = useState(true);
@@ -53,6 +63,11 @@ export function ReportEmailDialog({
     .filter(Boolean);
   const noDelivery = !email && !saveToArchive;
   const missingRecipient = email && !recipients.length;
+  const invalidRecipients = email
+    ? recipients.filter(
+        (recipient) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient),
+      )
+    : [];
 
   function submit() {
     onSubmit({ email, saveToArchive, subject, recipients });
@@ -69,31 +84,54 @@ export function ReportEmailDialog({
       <DialogContent className={styles.emailDialog}>
         <DialogHeader>
           <DialogTitle>
-            {preview ? "Delivery preview" : "Email report preview"}
+            {preview
+              ? "Delivery preview"
+              : archiveMode
+                ? "Email archived report"
+                : "Email report preview"}
           </DialogTitle>
           <DialogDescription>
             {preview
-              ? "Confirm how this generated report will be delivered."
+              ? archiveMode
+                ? "Confirm the archived report email."
+                : "Confirm how this generated report will be delivered."
               : allowArchive
                 ? "Choose email delivery, archive storage, or both."
                 : "Review the email subject and recipients before delivery."}
           </DialogDescription>
         </DialogHeader>
         <div className={styles.emailSummary}>
-          Agency: <strong>{agency}</strong> · Export type:{" "}
-          <strong>{format === "xlsx" ? "Excel" : "CSV"}</strong>
+          {summaryTitle ? (
+            <>
+              <strong>{summaryTitle}</strong> ·{" "}
+              <strong>{format === "xlsx" ? "Excel" : "CSV"}</strong>
+            </>
+          ) : (
+            <>
+              Agency: <strong>{agency}</strong> · Export type:{" "}
+              <strong>{format === "xlsx" ? "Excel" : "CSV"}</strong>
+            </>
+          )}
           <br />
           {periodLabel}
+          {days !== undefined && (
+            <>
+              {" · "}
+              {days} {days === 1 ? "day" : "days"}
+            </>
+          )}
+          {reports.length > 0 && (
+            <>
+              <br />
+              Reports: <strong>{reports.join(", ")}</strong>
+            </>
+          )}
         </div>
 
         {preview ? (
           <>
             <dl className={styles.deliveryPreview}>
-              <div>
-                <dt>Email</dt>
-                <dd>{email ? "Yes" : "No"}</dd>
-              </div>
-              {email && (
+              {archiveMode ? (
                 <>
                   <div>
                     <dt>Subject</dt>
@@ -103,6 +141,29 @@ export function ReportEmailDialog({
                     <dt>Recipients</dt>
                     <dd>{recipients.join(", ")}</dd>
                   </div>
+                  <div>
+                    <dt>Attachment</dt>
+                    <dd>{attachmentName}</dd>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <dt>Email</dt>
+                    <dd>{email ? "Yes" : "No"}</dd>
+                  </div>
+                  {email && (
+                    <>
+                      <div>
+                        <dt>Subject</dt>
+                        <dd>{subject || "Generated regulatory report"}</dd>
+                      </div>
+                      <div>
+                        <dt>Recipients</dt>
+                        <dd>{recipients.join(", ")}</dd>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
               {allowArchive && (
@@ -119,7 +180,7 @@ export function ReportEmailDialog({
               </Button>
               <Button onClick={submit}>
                 <Mail size={15} />
-                Confirm delivery
+                {archiveMode ? "Send email" : "Confirm delivery"}
               </Button>
             </div>
           </>
@@ -166,13 +227,15 @@ export function ReportEmailDialog({
                     onChange={(event) => setRecipientsText(event.target.value)}
                     placeholder="name@example.com, team@example.com"
                     aria-describedby={
-                      missingRecipient ? "email-delivery-selection" : undefined
+                      missingRecipient || invalidRecipients.length
+                        ? "email-delivery-selection"
+                        : undefined
                     }
                   />
                 </div>
               </>
             )}
-            {(noDelivery || missingRecipient) && (
+            {(noDelivery || missingRecipient || invalidRecipients.length > 0) && (
               <p
                 className={styles.emailValidation}
                 id="email-delivery-selection"
@@ -180,7 +243,9 @@ export function ReportEmailDialog({
               >
                 {noDelivery
                   ? "Select Email or Save to Archive"
-                  : "Add at least one recipient"}
+                  : missingRecipient
+                    ? "Add at least one recipient"
+                    : "Enter valid email addresses separated by commas"}
               </p>
             )}
             <div className={styles.emailActions}>
@@ -188,7 +253,9 @@ export function ReportEmailDialog({
                 Cancel
               </Button>
               <Button
-                disabled={noDelivery || missingRecipient}
+                disabled={
+                  noDelivery || missingRecipient || invalidRecipients.length > 0
+                }
                 onClick={() => (email ? setPreview(true) : submit())}
               >
                 {email ? <Mail size={15} /> : <Archive size={15} />}

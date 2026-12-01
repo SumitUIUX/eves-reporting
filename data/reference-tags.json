@@ -33,7 +33,10 @@
     "agency": "",
     "awardId": "",
     "description": "",
-    "mappings": {},
+    "mappings": {
+      "Downtown Transit Hub": ["1", "2"],
+      "University Garage C": ["1", "2"]
+    },
     "createdBy": "Mary L",
     "createdAt": "2026-04-12T00:00:00Z",
     "version": 1

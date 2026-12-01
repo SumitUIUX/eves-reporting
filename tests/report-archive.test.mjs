@@ -35,8 +35,21 @@ test("archive records are seeded per owner and generated reports complete after 
   });
 
   try {
-    assert.equal(listArchiveRecords("super-admin").length, 5);
-    assert.equal(listArchiveRecords("tenant:one").length, 5);
+    assert.equal(listArchiveRecords("super-admin").length, 7);
+    assert.equal(listArchiveRecords("tenant:one").length, 7);
+    assert.equal(
+      listArchiveRecords("super-admin").filter(
+        (record) => record.source === "Master Report",
+      ).length,
+      2,
+    );
+    assert.ok(
+      listArchiveRecords("super-admin").some(
+        (record) =>
+          record.source === "Master Report" &&
+          record.status === "Email Failed – Saved to Archive",
+      ),
+    );
     assert.ok(
       listArchiveRecords("super-admin").some(
         (record) =>
@@ -48,6 +61,7 @@ test("archive records are seeded per owner and generated reports complete after 
 
     const { record, saved } = createArchiveRecord({
       ownerId: "super-admin",
+      source: "Regulatory",
       agency: "CEC",
       reports: ["Utilization Session"],
       fundingIds: [],
