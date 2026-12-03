@@ -309,7 +309,6 @@ export function Tenants() {
                         aria-label={`Open ${tenant.name}`}
                         onClick={() => {
                           const reportRoutes = [
-                            ["executive-overview", "/dashboard"],
                             ["project-tagging", "/reports/project-tags"],
                             ["generate-reports", "/reports/regulatory"],
                             ["report-archive", "/reports/archive"],

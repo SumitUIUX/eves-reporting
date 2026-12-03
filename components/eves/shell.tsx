@@ -18,7 +18,6 @@ import {
   UserRound,
   Database,
   FlaskConical,
-  LayoutDashboard,
   Archive,
 } from "lucide-react";
 import {
@@ -112,13 +111,6 @@ export const navigation = [
     reportId: "uptime-reliability",
   },
   {
-    href: "/dashboard",
-    label: "Executive Overview",
-    icon: LayoutDashboard,
-    group: "Performance & Insights",
-    reportId: "executive-overview",
-  },
-  {
     href: "/reports/charging-performance",
     label: "Charging Performance",
     icon: Zap,
@@ -162,15 +154,22 @@ export const navigation = [
   },
 ] as const;
 
+function tenantReportEnabled(
+  active: Tenant,
+  reportId: (typeof navigation)[number]["reportId"],
+) {
+  return reportId === "report-archive" || active.reports[reportId];
+}
+
 function tenantReportHome(active: Tenant) {
   if (!active.components["Reports/Analytics"]) return null;
-  return (
-    navigation.find(
-      (item) =>
-        item.reportId !== "generate-reports" &&
-        active.reports[item.reportId],
-    )?.href ?? null
+  const enabled = navigation.find(
+    (item) =>
+      item.reportId !== "generate-reports" &&
+      item.reportId !== "report-archive" &&
+      tenantReportEnabled(active, item.reportId),
   );
+  return enabled?.href ?? "/reports/archive";
 }
 
 function Navigation({ category }: { category: ReportCategory }) {
@@ -186,7 +185,8 @@ function Navigation({ category }: { category: ReportCategory }) {
         (page) =>
           page.group === item.label &&
           page.reportId !== "generate-reports" &&
-          active.reports[page.reportId],
+          page.reportId !== "report-archive" &&
+          tenantReportEnabled(active, page.reportId),
       )
     );
   });
@@ -223,7 +223,9 @@ function Navigation({ category }: { category: ReportCategory }) {
           <nav aria-label="Report categories">
             <SidebarMenu className={styles.categoryMenu}>
               {!tenantView && <SidebarMenuItem><SidebarMenuButton asChild className={styles.tenantLink} isActive={path === "/tenants"}><Link href="/tenants" onClick={() => setOpenMobile(false)} aria-current={path === "/tenants" ? "page" : undefined}><Building2 aria-hidden="true" /><span>Tenant</span></Link></SidebarMenuButton></SidebarMenuItem>}
-              {visibleCategories.length > 0 && <SidebarMenuItem>
+              {(visibleCategories.length > 0 ||
+                (tenantView &&
+                  active.components["Reports/Analytics"])) && <SidebarMenuItem>
                 <SidebarMenuButton
                   className={styles.reportingToggle}
                   isActive={reportingOpen}
@@ -244,6 +246,30 @@ function Navigation({ category }: { category: ReportCategory }) {
                   className={styles.submenu}
                   hidden={!reportingOpen}
                 >
+                  {tenantView &&
+                    active.components["Reports/Analytics"] &&
+                    !visibleCategories.some(
+                      (item) => item.label === "Regulatory Reports",
+                    ) && (
+                      <SidebarMenuItem className={styles.submenuItem}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={path === "/reports/archive"}
+                          className={styles.categoryLink}
+                        >
+                          <Link
+                            href="/reports/archive"
+                            onClick={() => setOpenMobile(false)}
+                            aria-current={
+                              path === "/reports/archive" ? "page" : undefined
+                            }
+                          >
+                            <Archive aria-hidden="true" />
+                            <span>Report Archive</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )}
                   {visibleCategories.map((item) => (
                     <SidebarMenuItem key={item.label} className={styles.submenuItem}>
                       <SidebarMenuButton
@@ -258,7 +284,8 @@ function Navigation({ category }: { category: ReportCategory }) {
                                   (page) =>
                                     page.group === item.label &&
                                     page.reportId !== "generate-reports" &&
-                                    active.reports[page.reportId],
+                                    page.reportId !== "report-archive" &&
+                                    tenantReportEnabled(active, page.reportId),
                                 )?.href ?? item.href)
                               : item.href
                           }
@@ -335,7 +362,7 @@ function ShellContent({ children }: { children: React.ReactNode }) {
     !!current &&
     (!active.id ||
       (!!active.components["Reports/Analytics"] &&
-        active.reports[current.reportId]));
+        tenantReportEnabled(active, current.reportId)));
   const allowed = tenantView
     ? path !== "/tenants" &&
       current?.reportId !== "generate-reports" &&
@@ -360,7 +387,7 @@ function ShellContent({ children }: { children: React.ReactNode }) {
               item.group === category &&
               (!tenantView ||
                 (item.reportId !== "generate-reports" &&
-                  active.reports[item.reportId])),
+                  tenantReportEnabled(active, item.reportId))),
           );
 
   useEffect(() => {

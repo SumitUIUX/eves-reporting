@@ -30,7 +30,6 @@ export const reportHierarchy = [
     id: "tenant",
     label: "Tenant Reports",
     items: [
-      { id: "executive-overview", label: "Business Overview" },
       { id: "charging-performance", label: "Charging Performance" },
       { id: "site-performance", label: "Site Performance" },
       { id: "charger-connector-performance", label: "Charger / Connector Performance" },
