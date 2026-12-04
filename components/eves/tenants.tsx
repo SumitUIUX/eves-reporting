@@ -13,6 +13,7 @@ import {
   Minus,
   MapPin,
   ArrowDownUp,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ import {
   reportHierarchy,
   reportsFromTenant,
   useTenant,
+  type CnpDetails,
   type Tenant,
 } from "./tenant-context";
 import headerStyles from "./report-page.module.css";
@@ -69,6 +71,7 @@ const tenantColumns = [
 
 type TenantColumn = (typeof tenantColumns)[number]["key"];
 type TenantField = "name" | "subdomain" | "email" | "contact";
+type CnpField = Exclude<keyof CnpDetails, "initialized">;
 
 function TenantInput({
   id,
@@ -78,6 +81,7 @@ function TenantInput({
   required = false,
   type = "text",
   readOnly = false,
+  helper,
   className = "",
   onChange,
 }: {
@@ -88,6 +92,7 @@ function TenantInput({
   required?: boolean;
   type?: string;
   readOnly?: boolean;
+  helper?: string;
   className?: string;
   onChange: (value: string) => void;
 }) {
@@ -106,6 +111,9 @@ function TenantInput({
         aria-describedby={error ? `${id}-error` : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
+      {helper && !error && (
+        <p className="text-xs text-muted-foreground">{helper}</p>
+      )}
       {error && (
         <p id={`${id}-error`} role="alert" className="form-error">
           {error}
@@ -115,10 +123,55 @@ function TenantInput({
   );
 }
 
+function tenantAddress(tenant: Tenant) {
+  return [
+    tenant.address1,
+    tenant.address2,
+    tenant.city,
+    tenant.region,
+    tenant.postalCode,
+    tenant.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function cnpValidation(details: CnpDetails) {
+  const errors: Partial<Record<CnpField, string>> = {};
+  if (!details.providerName.trim())
+    errors.providerName = "Enter the charging network provider name.";
+  if (!details.websiteUrl.trim())
+    errors.websiteUrl = "Enter the website URL.";
+  else {
+    try {
+      const url = new URL(details.websiteUrl);
+      if (url.protocol !== "https:")
+        errors.websiteUrl = "Enter a URL beginning with https://.";
+    } catch {
+      errors.websiteUrl = "Enter a valid URL beginning with https://.";
+    }
+  }
+  if (!details.address.trim()) errors.address = "Enter the address.";
+  if (!details.contactName.trim())
+    errors.contactName = "Enter the contact name.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.contactEmail))
+    errors.contactEmail = "Enter a valid email address.";
+  const validPhone = (value: string) =>
+    /^[+()\d.\-\s]+$/.test(value) && value.replace(/\D/g, "").length >= 7;
+  if (!validPhone(details.contactPhone))
+    errors.contactPhone = "Enter a valid phone number.";
+  if (!validPhone(details.customerServicePhone))
+    errors.customerServicePhone = "Enter a valid phone number.";
+  if (!details.reportDesignee.trim())
+    errors.reportDesignee = "Report designee is required.";
+  return errors;
+}
+
 export function Tenants() {
   const {
     tenants,
     source,
+    tenantView,
     selectTenant,
     setTenantView,
     saveTenant,
@@ -131,6 +184,14 @@ export function Tenants() {
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Tenant | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<TenantField, string>>>({});
+  const [cnpErrors, setCnpErrors] = useState<
+    Partial<Record<CnpField, string>>
+  >({});
+  const [pendingReports, setPendingReports] = useState<Record<
+    string,
+    boolean
+  > | null>(null);
+  const [pendingComponentOff, setPendingComponentOff] = useState(false);
   const [removing, setRemoving] = useState<Tenant | null>(null);
   const [tab, setTab] = useState("tenant");
   const [type, setType] = useState("Analytics");
@@ -163,6 +224,9 @@ export function Tenants() {
     setQuery("");
     setPage(1);
     setFieldErrors({});
+    setCnpErrors({});
+    setPendingReports(null);
+    setPendingComponentOff(false);
   }, [source]);
   function changeQuery(next: string) {
     setQuery(next);
@@ -172,6 +236,9 @@ export function Tenants() {
     const reports = reportsFromTenant(tenant);
     setDraft({ ...structuredClone(tenant), reports, ...reportAccess(reports) });
     setFieldErrors({});
+    setCnpErrors({});
+    setPendingReports(null);
+    setPendingComponentOff(false);
     setTab("tenant");
     setType("Analytics");
     setExpanded(["Reports/Analytics"]);
@@ -181,6 +248,46 @@ export function Tenants() {
     if (key === "name" || key === "subdomain" || key === "email" || key === "contact") {
       setFieldErrors((current) => ({ ...current, [key]: undefined }));
     }
+  }
+  function updateCnp(key: CnpField, value: string) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            cnpDetails: { ...current.cnpDetails, [key]: value },
+          }
+        : current,
+    );
+    setCnpErrors((current) => ({ ...current, [key]: undefined }));
+  }
+  function changeTab(next: string) {
+    if (next === "cnp" && draft && !draft.cnpDetails.initialized) {
+      setDraft({
+        ...draft,
+        cnpDetails: {
+          ...draft.cnpDetails,
+          initialized: true,
+          address: tenantAddress(draft),
+          contactName: draft.name,
+          contactEmail: draft.email,
+          contactPhone: draft.contact,
+          reportDesignee: "DynaChrg",
+        },
+      });
+      setCnpErrors({});
+    }
+    setTab(next);
+  }
+  function applyReports(reports: Record<string, boolean>) {
+    if (!draft) return;
+    if (
+      draft.reports["generate-reports"] &&
+      !reports["generate-reports"]
+    ) {
+      setPendingReports(reports);
+      return;
+    }
+    setDraft({ ...draft, reports, ...reportAccess(reports) });
   }
   function save(event: React.FormEvent) {
     event.preventDefault();
@@ -204,6 +311,11 @@ export function Tenants() {
       setTab("tenant");
       return;
     }
+    if (tab === "cnp") {
+      const errors = cnpValidation(draft.cnpDetails);
+      setCnpErrors(errors);
+      if (Object.keys(errors).length) return;
+    }
     const now = new Date().toLocaleString("en-US");
     if (
       saveTenant({
@@ -217,15 +329,16 @@ export function Tenants() {
         changedBy: "Tenant View",
       })
     ) {
-      toast.success("Tenant saved");
+      toast.success(tab === "cnp" ? "CNP details saved." : "Tenant saved");
       setDraft(null);
     }
   }
-  const address = draft
-    ? [draft.address1, draft.address2, draft.city, draft.region, draft.postalCode, draft.country]
-        .filter(Boolean)
-        .join(", ")
-    : "";
+  const address = draft ? tenantAddress(draft) : "";
+    const cnpVisible =
+    !!draft &&
+    !tenantView &&
+    draft.components["Reports/Analytics"] &&
+    !!draft.reports["generate-reports"];
 
   return (
     <>
@@ -411,13 +524,10 @@ export function Tenants() {
         <DialogContent className="sm:max-w-[720px]">
           <DialogHeader>
             <DialogTitle>{draft?.id ? "Edit tenant" : "Create tenant"}</DialogTitle>
-            <DialogDescription>
-              Tenant details and component configuration. Changes are saved in this browser.
-            </DialogDescription>
           </DialogHeader>
           {draft && (
             <form onSubmit={save} className="dialog-body" noValidate>
-              <Tabs value={tab} onValueChange={setTab}>
+              <Tabs value={tab} onValueChange={changeTab}>
                 <div className="panel-tabs rounded-lg border">
                   <TabsList>
                     <TabsTrigger value="tenant">
@@ -428,6 +538,12 @@ export function Tenants() {
                       <SlidersHorizontal size={16} />
                       Components
                     </TabsTrigger>
+                    {cnpVisible && (
+                      <TabsTrigger value="cnp">
+                        <FileText size={16} />
+                        CNP Details
+                      </TabsTrigger>
+                    )}
                   </TabsList>
                 </div>
                 <TabsContent value="tenant" className="flex flex-col gap-5">
@@ -580,12 +696,21 @@ export function Tenants() {
                         <Switch
                           checked={draft.components[name]}
                           aria-label={`Enable ${name}`}
-                          onCheckedChange={(checked) =>
+                          onCheckedChange={(checked) => {
+                            if (
+                              name === "Reports/Analytics" &&
+                              draft.components[name] &&
+                              !checked &&
+                              draft.reports["generate-reports"]
+                            ) {
+                              setPendingComponentOff(true);
+                              return;
+                            }
                             setDraft({
                               ...draft,
                               components: { ...draft.components, [name]: checked },
-                            })
-                          }
+                            });
+                          }}
                         />
                         <span className="text-sm font-medium">{name}:1.0</span>
                       </div>
@@ -650,11 +775,7 @@ export function Tenants() {
                                           onCheckedChange={(value) => {
                                             const reports = { ...draft.reports };
                                             for (const id of ids) reports[id] = value === true;
-                                            setDraft({
-                                              ...draft,
-                                              reports,
-                                              ...reportAccess(reports),
-                                            });
+                                            applyReports(reports);
                                           }}
                                         />
                                         <label
@@ -675,11 +796,7 @@ export function Tenants() {
                                                   ...draft.reports,
                                                   [item.id]: value === true,
                                                 };
-                                                setDraft({
-                                                  ...draft,
-                                                  reports,
-                                                  ...reportAccess(reports),
-                                                });
+                                                applyReports(reports);
                                               }}
                                             />
                                             <label
@@ -706,17 +823,164 @@ export function Tenants() {
                     </section>
                   ))}
                 </TabsContent>
+                {cnpVisible && (
+                  <TabsContent value="cnp" className="flex flex-col gap-5">
+                    <div className="form-grid">
+                      <TenantInput
+                        id="cnp-provider-name"
+                        className="full"
+                        label="Charging Network Provider Name"
+                        required
+                        value={draft.cnpDetails.providerName}
+                        error={cnpErrors.providerName}
+                        onChange={(value) => updateCnp("providerName", value)}
+                      />
+                      <TenantInput
+                        id="cnp-website"
+                        className="full"
+                        label="Website URL"
+                        type="url"
+                        required
+                        value={draft.cnpDetails.websiteUrl}
+                        error={cnpErrors.websiteUrl}
+                        onChange={(value) => updateCnp("websiteUrl", value)}
+                      />
+                      <TenantInput
+                        id="cnp-address"
+                        className="full"
+                        label="Address"
+                        required
+                        helper="Copied from Tenant Information"
+                        value={draft.cnpDetails.address}
+                        error={cnpErrors.address}
+                        onChange={(value) => updateCnp("address", value)}
+                      />
+                      <TenantInput
+                        id="cnp-contact-name"
+                        label="Contact Name"
+                        required
+                        helper="Copied from Tenant Information"
+                        value={draft.cnpDetails.contactName}
+                        error={cnpErrors.contactName}
+                        onChange={(value) => updateCnp("contactName", value)}
+                      />
+                      <TenantInput
+                        id="cnp-contact-email"
+                        label="Contact Email"
+                        type="email"
+                        required
+                        helper="Copied from Tenant Information"
+                        value={draft.cnpDetails.contactEmail}
+                        error={cnpErrors.contactEmail}
+                        onChange={(value) => updateCnp("contactEmail", value)}
+                      />
+                      <TenantInput
+                        id="cnp-contact-phone"
+                        label="Contact Phone"
+                        type="tel"
+                        required
+                        helper="Copied from Tenant Information"
+                        value={draft.cnpDetails.contactPhone}
+                        error={cnpErrors.contactPhone}
+                        onChange={(value) => updateCnp("contactPhone", value)}
+                      />
+                      <TenantInput
+                        id="cnp-customer-service-phone"
+                        label="Customer Service Phone Number"
+                        type="tel"
+                        required
+                        value={draft.cnpDetails.customerServicePhone}
+                        error={cnpErrors.customerServicePhone}
+                        onChange={(value) =>
+                          updateCnp("customerServicePhone", value)
+                        }
+                      />
+                      <TenantInput
+                        id="cnp-report-designee"
+                        label="Report Designee"
+                        required
+                        readOnly
+                        value={draft.cnpDetails.reportDesignee}
+                        error={cnpErrors.reportDesignee}
+                        onChange={() => {}}
+                      />
+                    </div>
+                  </TabsContent>
+                )}
               </Tabs>
               <div className="dialog-footer">
                 <Button type="button" variant="outline" onClick={() => setDraft(null)}>
                   Cancel
                 </Button>
-                <Button type="submit">{draft.id ? "Save changes" : "Create tenant"}</Button>
+                <Button type="submit">
+                  {tab === "cnp"
+                    ? "Save"
+                    : draft.id
+                      ? "Save changes"
+                      : "Create tenant"}
+                </Button>
               </div>
             </form>
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog
+        open={pendingReports !== null || pendingComponentOff}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingReports(null);
+            setPendingComponentOff(false);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Turn off Generate Regulatory Report?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              DynaChrg will be able to assign tags to the chargers inside this
+              tenant and report them.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                setPendingReports(null);
+                setPendingComponentOff(false);
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (draft && pendingReports) {
+                  setDraft({
+                    ...draft,
+                    reports: pendingReports,
+                    ...reportAccess(pendingReports),
+                  });
+                } else if (draft && pendingComponentOff) {
+                  setDraft({
+                    ...draft,
+                    components: {
+                      ...draft.components,
+                      "Reports/Analytics": false,
+                    },
+                  });
+                }
+                if (tab === "cnp") setTab("components");
+                setPendingReports(null);
+                setPendingComponentOff(false);
+              }}
+            >
+              Turn off
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog
         open={!!removing}
         onOpenChange={(open) => {

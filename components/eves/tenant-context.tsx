@@ -12,7 +12,7 @@ export const reportHierarchy = [
     label: "Regulatory Reports",
     items: [
       { id: "project-tagging", label: "Project Tagging" },
-      { id: "generate-reports", label: "Generate Reports" },
+      { id: "generate-reports", label: "Generate Regulatory Report" },
       { id: "report-archive", label: "Report Archive" },
     ],
   },
@@ -40,9 +40,21 @@ export const reportHierarchy = [
   },
 ] as const;
 export type TenantDataSource = DataSource;
+export type CnpDetails = {
+  initialized: boolean;
+  providerName: string;
+  websiteUrl: string;
+  address: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  customerServicePhone: string;
+  reportDesignee: string;
+};
 export type Tenant = {
   id: string; name: string; subdomain: string; email: string; analytics: string[]; regulatory: boolean; master: boolean;
   reports: Record<string, boolean>;
+  cnpDetails: CnpDetails;
   address1: string; address2: string; postalCode: string; city: string; department: string; region: string; country: string; contact: string; latitude: string; longitude: string;
   createdOn: string; createdBy: string; changedOn: string; changedBy: string; components: Record<string, boolean>; deleted?: boolean;
 };
@@ -67,7 +79,7 @@ export function reportsFromTenant(tenant: { regulatory?: boolean; master?: boole
   for (const item of reportHierarchy[1].items) reports[item.id] = tenant.master !== false;
   return reports;
 }
-export const blankTenant = (): Tenant => ({ id: "", name: "", subdomain: "", email: "", analytics: [...analyticsOptions], regulatory: true, master: true, reports: defaultReports(), address1: "", address2: "", postalCode: "", city: "", department: "", region: "", country: "", contact: "", latitude: "", longitude: "", createdOn: "", createdBy: "", changedOn: "", changedBy: "", components: Object.fromEntries(componentNames.map(n => [n, true])) });
+export const blankTenant = (): Tenant => ({ id: "", name: "", subdomain: "", email: "", analytics: [...analyticsOptions], regulatory: true, master: true, reports: defaultReports(), cnpDetails: { initialized: false, providerName: "", websiteUrl: "", address: "", contactName: "", contactEmail: "", contactPhone: "", customerServicePhone: "", reportDesignee: "DynaChrg" }, address1: "", address2: "", postalCode: "", city: "", department: "", region: "", country: "", contact: "", latitude: "", longitude: "", createdOn: "", createdBy: "", changedOn: "", changedBy: "", components: Object.fromEntries(componentNames.map(n => [n, true])) });
 
 const sampleKey = "eves-tenants-sample-v1";
 
@@ -86,7 +98,7 @@ function readSample(): Tenant[] {
     const value: unknown = JSON.parse(localStorage.getItem(sampleKey) ?? "null");
     if (Array.isArray(value) && value.every(isTenantRecord)) {
       return value.map((tenant) => {
-        const merged = { ...blankTenant(), ...tenant, components: { ...blankTenant().components, ...tenant.components } };
+        const merged = { ...blankTenant(), ...tenant, components: { ...blankTenant().components, ...tenant.components }, cnpDetails: { ...blankTenant().cnpDetails, ...tenant.cnpDetails } };
         const reports = reportsFromTenant(tenant.reports ? merged : tenant);
         return { ...merged, reports, ...reportAccess(reports) };
       });

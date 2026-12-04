@@ -32,6 +32,11 @@ import datasets from "@/data/reference-reports.json";
 import { downloadExcel, createZip } from "@/lib/eves/xlsx";
 import { downloadCsv, csvText, downloadBlob } from "@/lib/eves/export";
 import { toast } from "sonner";
+import Link from "next/link";
+import {
+  isBusinessDetailsComplete,
+  useBusinessDetails,
+} from "@/lib/eves/business-details";
 import { useTenant } from "./tenant-context";
 import {
   archiveOwnerId,
@@ -80,6 +85,12 @@ export function Regulatory() {
     [lastExport, setLastExport] = useState("");
   const { source } = useDataSource();
   const { tenantView, active } = useTenant();
+  const businessDetails = useBusinessDetails();
+  const businessDetailsIncomplete =
+    !tenantView &&
+    selected.includes("Utilization Inventory") &&
+    !!businessDetails &&
+    !isBusinessDetailsComplete(businessDetails);
   const tagState = useTags();
   const loading = source === "workspace" && tagState.loading;
   const { reload } = tagState;
@@ -229,6 +240,7 @@ export function Regulatory() {
       setError("Select at least one report.");
       return;
     }
+    if (businessDetailsIncomplete) return;
     if (!delivery.valid) {
       setError(delivery.error);
       return;
@@ -484,6 +496,18 @@ export function Regulatory() {
             {error}
           </p>
         )}
+        {businessDetailsIncomplete && (
+          <p className={`form-error ${styles.exportError}`} role="alert">
+            DynaChrg Business Details are incomplete. Complete them in{" "}
+            <Link
+              href="/settings/business-details"
+              className="font-medium underline underline-offset-2"
+            >
+              Settings → Business Details
+            </Link>
+            .
+          </p>
+        )}
         {delivery.valid && !requiresEmail && selected.length === 1 && (
           <label className={styles.archiveChoice}>
             <Checkbox
@@ -504,7 +528,12 @@ export function Regulatory() {
           </p>
           <Button
             onClick={generate}
-            disabled={busy || !selected.length || !delivery.valid}
+            disabled={
+              busy ||
+              !selected.length ||
+              !delivery.valid ||
+              businessDetailsIncomplete
+            }
           >
             {busy ? (
               <LoaderCircle className="animate-spin" size={15} />

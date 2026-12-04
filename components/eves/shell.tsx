@@ -19,6 +19,8 @@ import {
   Database,
   FlaskConical,
   Archive,
+  Settings,
+  Briefcase,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -172,6 +174,8 @@ function tenantReportHome(active: Tenant) {
   return enabled?.href ?? "/reports/archive";
 }
 
+const businessDetailsPath = "/settings/business-details";
+
 function Navigation({ category }: { category: ReportCategory }) {
   const { setOpenMobile } = useSidebar();
   const { tenantView, active } = useTenant();
@@ -191,6 +195,8 @@ function Navigation({ category }: { category: ReportCategory }) {
     );
   });
   const [reportingOpen, setReportingOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const standalone = path === "/tenants" || path === businessDetailsPath;
   return (
     <Sidebar collapsible="offcanvas">
       <div className={styles.sidebar}>
@@ -274,7 +280,7 @@ function Navigation({ category }: { category: ReportCategory }) {
                     <SidebarMenuItem key={item.label} className={styles.submenuItem}>
                       <SidebarMenuButton
                         asChild
-                        isActive={path !== "/tenants" && category === item.label}
+                        isActive={!standalone && category === item.label}
                         className={styles.categoryLink}
                       >
                         <Link
@@ -290,7 +296,7 @@ function Navigation({ category }: { category: ReportCategory }) {
                               : item.href
                           }
                           onClick={() => setOpenMobile(false)}
-                          aria-current={path !== "/tenants" && category === item.label ? "page" : undefined}
+                          aria-current={!standalone && category === item.label ? "page" : undefined}
                         >
                           <item.icon aria-hidden="true" />
                           <span>{item.label}</span>
@@ -300,6 +306,47 @@ function Navigation({ category }: { category: ReportCategory }) {
                   ))}
                 </ul>
               </SidebarMenuItem>}
+              {!tenantView && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    className={styles.reportingToggle}
+                    isActive={settingsOpen}
+                    aria-expanded={settingsOpen}
+                    aria-controls="settings-submenu"
+                    onClick={() => setSettingsOpen((open) => !open)}
+                  >
+                    <Settings aria-hidden="true" />
+                    <span>Settings</span>
+                    {settingsOpen ? (
+                      <ChevronDown className={styles.chevron} aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className={styles.chevron} aria-hidden="true" />
+                    )}
+                  </SidebarMenuButton>
+                  <ul
+                    id="settings-submenu"
+                    className={styles.submenu}
+                    hidden={!settingsOpen}
+                  >
+                    <SidebarMenuItem className={styles.submenuItem}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={path === businessDetailsPath}
+                        className={styles.categoryLink}
+                      >
+                        <Link
+                          href={businessDetailsPath}
+                          onClick={() => setOpenMobile(false)}
+                          aria-current={path === businessDetailsPath ? "page" : undefined}
+                        >
+                          <Briefcase aria-hidden="true" />
+                          <span>Business Details</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  </ul>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </nav>
         </SidebarContent>
@@ -365,6 +412,7 @@ function ShellContent({ children }: { children: React.ReactNode }) {
         tenantReportEnabled(active, current.reportId)));
   const allowed = tenantView
     ? path !== "/tenants" &&
+      path !== businessDetailsPath &&
       current?.reportId !== "generate-reports" &&
       reportAllowed
     : !tenantReport;
@@ -382,6 +430,8 @@ function ShellContent({ children }: { children: React.ReactNode }) {
   const tabs =
     path === "/tenants"
         ? [{ href: "/tenants", label: "Tenant", icon: Building2 }]
+        : path === businessDetailsPath
+          ? [{ href: businessDetailsPath, label: "Business Details", icon: Briefcase }]
         : navigation.filter(
             (item) =>
               item.group === category &&
